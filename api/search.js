@@ -1,16 +1,14 @@
 // GET /api/search?q=where jesus died&t=bible:ID&abbr=TPT&name=The Passion Translation
-//   ->  { refs: ["Matthew 27:50", ...], via: ["ai", "bible"] }
+//   ->  { refs: ["John 19:30", ...], via: ["ai", "bible"], hint: "" }
 //
-// Finds places in the Bible from words or a description. Set up either (or both) in Vercel:
-//   ANTHROPIC_API_KEY  understands descriptions ("where Jesus died", "the verse about not worrying")
-//   BIBLE_API_KEY      exact-word search through API.Bible, in the same translation as the one selected on the page when possible
-//   SEARCH_BIBLE_ID    optional: an extra API.Bible Bible id to search in
-// OPERATOR_PIN protects it, the same PIN as /api/dg-token.
-//
-// Both searches run at the same time, so the answer comes back as fast as the slower one (never the two added together).
-// The AI answer goes first; exact-word matches only fill in behind it.
+// ANTHROPIC_API_KEY  understands descriptions ("where Jesus died")  (best, works for every translation)
+// BIBLE_API_KEY      exact-word search through API.Bible (falls back to KJV/NIV/WEB when the selected translation can't be searched)
+// ANTHROPIC_MODEL    optional. If it is wrong, the server retries with a built-in model.
+// SEARCH_BIBLE_ID    optional: an extra API.Bible Bible id to search in
+// OPERATOR_PIN       same PIN as /api/dg-token.
 
-const MODEL = process.env.ANTHROPIC_MODEL || "claude-haiku-5-5";
+const MODELS = [process.env.ANTHROPIC_MODEL, "claude-haiku-5-5", "claude-sonnet-5-5"]
+  .filter(Boolean).filter((m, i, a) => a.indexOf(m) === i);
 
 const withTimeout = (p, ms) => {
   let timer;
@@ -18,28 +16,46 @@ const withTimeout = (p, ms) => {
     .finally(() => clearTimeout(timer));
 };
 
-async function viaAI(q, trName) {
+const SYSTEM =
+  "You help a church operator find Bible passages quickly. The operator gives words from a verse, or describes a story, person, place or topic, " +
+  "or asks where something happened or is written ('where Jesus died', 'where Solomon died', 'the verse about not worrying'). " +
+  "Reply with JSON only, no other text: {\"refs\":[\"John 19:30\"]}. " +
+  "Give up to 6 references, best match first. Use ONE verse per reference, never ranges: 'Book chapter:verse'. " +
+  "Use standard English book names (1 Corinthians, Psalms, Song of Solomon). " +
+  "The reference is the same in every Bible translation, so ignore translation wording and go by meaning. " +
+  "Only give verses you are sure exist. If nothing fits, reply {\"refs\":[]}.";
+
+function parseRefs(text) {
+  const clean = String(text).replace(/```json|```/g, "");
+  const m = /\{[\s\S]*\}/.exec(clean);
+  if (m) { try { const r = JSON.parse(m[0]).refs; if (Array.isArray(r)) return r.map(String); } catch (_) {} }
+  // fallback: pull anything that looks like "Book 3:16" out of the text
+  return clean.match(/(?:[123]\s)?[A-Z][a-z]+(?:\s(?:of\s)?[A-Z][a-z]+)?\s\d+:\d+/g) || [];
+}
+
+async function askModel(model, q) {
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "x-api-key": process.env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({
-      model: MODEL,
-      max_tokens: 200,
-      system: "You help a church operator find Bible passages quickly. The operator gives words from a verse, or describes a story, person or topic, " +
-        "or asks where something happened ('where Jesus died', 'where Solomon died'). " +
-        (trName ? `The operator is reading from the ${trName}, so the words may follow that translation's wording. ` : "") +
-        "Reply with JSON only, no other text: {\"refs\":[\"Matthew 27:50\"]}. Give up to 5 references, best match first, " +
-        "as 'Book chapter:verse' or 'Book chapter:verse-verse' using standard English book names (for example 1 Corinthians, Psalms). " +
-        "If nothing fits, reply {\"refs\":[]}. Never invent verses.",
-      messages: [{ role: "user", content: q }],
-    }),
+    body: JSON.stringify({ model, max_tokens: 300, system: SYSTEM, messages: [{ role: "user", content: q }] }),
   });
-  if (!r.ok) throw new Error("Claude answered " + r.status);
+  if (!r.ok) {
+    const body = await r.text().catch(() => "");
+    const e = new Error(`Claude (${model}) answered ${r.status}: ${body.slice(0, 160)}`);
+    e.status = r.status;
+    throw e;
+  }
   const d = await r.json();
-  const text = (d.content || []).map((b) => b.text || "").join("");
-  const m = /\{[\s\S]*\}/.exec(text);
-  const refs = m ? (JSON.parse(m[0]).refs || []) : [];
-  return refs.map(String).slice(0, 5);
+  return parseRefs((d.content || []).map((b) => b.text || "").join("")).slice(0, 6);
+}
+
+async function viaAI(q) {
+  let lastErr;
+  for (const model of MODELS.slice(0, 2)) {              // a bad model name or overload: try the next one
+    try { return await askModel(model, q); }
+    catch (e) { lastErr = e; if (e.status === 401 || e.status === 403) break; }   // bad key: retrying will not help
+  }
+  throw lastErr;
 }
 
 // English Bibles this API.Bible key can use (kept for an hour).
@@ -90,7 +106,6 @@ module.exports = async (req, res) => {
   if (q.length < 3) return res.status(400).json({ error: "Type a few more words" });
   const t = String(req.query.t || "");
   const abbr = String(req.query.abbr || "").slice(0, 20);
-  const name = String(req.query.name || "").slice(0, 80);
   const hasAI = !!process.env.ANTHROPIC_API_KEY, hasBible = !!process.env.BIBLE_API_KEY;
 
   if (!hasAI && !hasBible) {
@@ -99,21 +114,21 @@ module.exports = async (req, res) => {
 
   const errors = [];
   const jobs = [];
-  if (hasAI) jobs.push(withTimeout(viaAI(q, name || abbr), 7000).then((refs) => ({ tag: "ai", refs })));
+  if (hasAI) jobs.push(withTimeout(viaAI(q), 9000).then((refs) => ({ tag: "ai", refs })).catch((e) => { errors.push("AI: " + e.message); return { tag: "ai", refs: [] }; }));
   if (hasBible) {
     jobs.push(withTimeout((async () => {
       const ids = await chooseBibleIds(t, abbr);
       const out = [];
-      for (const id of ids.slice(0, hasAI ? 1 : 3)) {      // with the AI answering too, one exact-word search is enough
+      for (const id of ids.slice(0, hasAI ? 1 : 3)) {
         if (out.length >= 6) break;
-        try { out.push(...await viaBible(q, id)); } catch (e) { errors.push(e.message); }
+        try { out.push(...await viaBible(q, id)); } catch (e) { errors.push("Bible: " + e.message); }
       }
       return out;
-    })(), 8000).then((refs) => ({ tag: "bible", refs })));
+    })(), 8500).then((refs) => ({ tag: "bible", refs })).catch((e) => { errors.push("Bible: " + e.message); return { tag: "bible", refs: [] }; }));
   }
-  const settled = await Promise.allSettled(jobs);
+  const settled = await Promise.all(jobs);
   const got = {};
-  for (const s of settled) { if (s.status === "fulfilled") got[s.value.tag] = s.value.refs; else errors.push(s.reason && s.reason.message || "failed"); }
+  for (const s of settled) got[s.tag] = s.refs;
 
   const refs = [], via = [];
   const add = (arr, tag) => {
@@ -125,8 +140,8 @@ module.exports = async (req, res) => {
     if (any && !via.includes(tag)) via.push(tag);
   };
   add(got.ai, "ai");
-  add((got.bible || []).slice(0, got.ai && got.ai.length ? 2 : 6), "bible");   // exact-word matches only fill in behind the AI answer
+  add((got.bible || []).slice(0, got.ai && got.ai.length ? 3 : 6), "bible");
 
-  if (!refs.length && errors.length) return res.status(502).json({ error: errors[0] });
-  return res.status(200).json({ refs: refs.slice(0, 8), via });
+  if (!refs.length && errors.length) return res.status(502).json({ error: errors.join(" | ").slice(0, 400) });
+  return res.status(200).json({ refs: refs.slice(0, 8), via, hint: errors.length ? errors[0] : "" });
 };
