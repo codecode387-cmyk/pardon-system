@@ -676,6 +676,17 @@ function removeItem(it) {
 
 /* ---------- turning speech into verses ---------- */
 const lower = (s) => s.toLowerCase();
+
+// A bare chapter such as "Psalms 128" would load the whole chapter. Start at verse 1 instead
+// ("Psalms 128:1"); "next verse" then walks on from there. A verse or a range is left alone.
+// One-chapter books (Jude, Philemon...) are left alone too, because "Jude 5" means verse 5.
+function startAtVerse1(ref) {
+  const m = /^(.*\S)\s+(\d+)$/.exec(String(ref).trim());
+  if (!m || typeof CHAPTERS === "undefined") return ref;
+  const total = CHAPTERS[m[1]];
+  if (!total || total < 2 || +m[2] < 1 || +m[2] > total) return ref;
+  return m[1] + " " + m[2] + ":1";
+}
 const isMoreSpecific = (longer, shorter) => longer.startsWith(shorter) && /^[:\-]/.test(longer.slice(shorter.length));
 
 function consider(ref) {
@@ -686,12 +697,12 @@ function consider(ref) {
   for (const k of seen.keys()) if (isMoreSpecific(k, key)) return;            // already have "John 3:16", ignore "John 3"
   for (const k of [...seen.keys()]) {
     if (isMoreSpecific(key, k)) {                                             // "John 3" became "John 3:16"
-      const old = items.find((i) => lower(i.ref) === k);
+      const old = items.find((i) => lower(i.ref) === k || lower(i.ref) === k + ":1");
       if (old && !(current && current.ref === old.ref)) removeItem(old);
     }
   }
   seen.set(key, now);
-  addItem(ref, $("auto").checked);
+  addItem(startAtVerse1(ref), $("auto").checked);
 }
 
 let fullText = "";            // everything said in this service, for the screen, Copy and Download
@@ -1044,7 +1055,7 @@ $("manual").onsubmit = (e) => {
   const found = detectReferences($("manualRef").value);
   if (!found.length) { setMsg("Could not read that. Pick a book from the list, then add the chapter and verse, like John 3:16."); return; }
   setMsg("");
-  found.forEach((r) => { seen.set(lower(r), Date.now()); addItem(r, true); });
+  found.forEach((r) => { seen.set(lower(r), Date.now()); addItem(startAtVerse1(r), true); });
   $("manualRef").value = "";
   hideSug();
 };
@@ -1452,6 +1463,7 @@ function applyAction(a, text) {
 }
 
 function goToRef(ref) {                                 // "go to John 3:16": show it straight away
+  ref = startAtVerse1(ref);
   const k = lower(ref);
   seen.set(k, Date.now());
   const it = items.find((i) => lower(i.ref) === k);
