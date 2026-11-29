@@ -20,14 +20,14 @@
 
   /* BACKGROUND PICTURE: the file bg.jpg must sit in the same folder as this page.
      To change the picture, replace bg.jpg (a 1920x1080 picture looks sharpest on a TV or projector).
-     To make it darker or lighter, change the .22 in the first line below (0 = no darkening, .5 = much darker).
+     To make it darker or lighter, change the .68 in the first line below (0 = no darkening, .5 = much darker).
      If bg.jpg is missing, the old blue gradient shows instead, so the screen is never blank. */
   body {
     display:flex; align-items:center; justify-content:center; overflow:hidden; color:#f4f2ed;
     font-family: Lora, Georgia, "Times New Roman", serif;
     background-color:#080d20;
     background-image:
-      linear-gradient(rgba(0,0,0,.22), rgba(0,0,0,.22)),
+      linear-gradient(rgba(0,0,0,.68), rgba(0,0,0,.68)),
       url("bg.jpg"),
       radial-gradient(1300px 760px at 12% 0%, #1e3170 0%, transparent 62%),
       radial-gradient(1000px 700px at 100% 100%, #2b1b55 0%, transparent 58%);
@@ -48,7 +48,7 @@
          font-size:5.4vh; font-weight:600; letter-spacing:.005em; text-align:center; text-shadow:0 2px 10px rgba(0,0,0,.75); }
   #ref::before, #ref::after { content:""; width:56px; height:3px; margin:0 9px; border-radius:2px; background:#a9c0ff; flex:none; }
   /* The soft dark shadow keeps the verse readable over the glowing parts of the picture */
-  #text { margin:0 auto; font-weight:500; line-height:1.32; text-align:center; color:#f4f2ed; text-shadow:0 2px 14px rgba(0,0,0,.8), 0 0 3px rgba(0,0,0,.6); }
+  #text { margin:0 auto; font-weight:500; line-height:1.32; text-align:center; color:#f4f2ed; text-shadow:0 2px 16px rgba(0,0,0,.95), 0 0 4px rgba(0,0,0,.8); }
   .meta { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:center; margin-top:1.3em;
           font-family:Inter, system-ui, "Segoe UI", Arial, sans-serif; text-align:center; text-shadow:0 2px 8px rgba(0,0,0,.75); }
   .meta span { margin:3px 9px; }
@@ -64,7 +64,7 @@
   body[data-layout="lower"] .stage {
     width:92vw; max-width:none; padding:2.2vh 2.4vw; border-radius:14px;
     border-top:5px solid #a9c0ff;
-    background:rgba(8,13,32,.88);
+    background:rgba(8,13,32,.92);
   }
   body[data-layout="lower"] #ref { font-size:3.6vh; margin-bottom:.3em; }
   body[data-layout="lower"] #ref::before, body[data-layout="lower"] #ref::after { display:none; }
