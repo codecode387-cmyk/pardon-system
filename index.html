@@ -31,6 +31,8 @@
   .quick { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-left:auto; }
   .btn:disabled { opacity:.45; cursor:default; }
   select, input[type=text] { font:inherit; color:var(--ink); background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:8px 10px; max-width:100%; }
+  input[type=color] { width:44px; height:36px; padding:2px; background:var(--bg); border:1px solid var(--line); border-radius:8px; cursor:pointer; }
+  input[type=color][hidden] { display:none; }
 
   #notice { margin:16px 24px 0; padding:12px 16px; border:1px solid var(--line); border-radius:10px; background:var(--panel); color:var(--mute); display:flex; gap:12px; align-items:center; }
   #notice[hidden] { display:none; }
@@ -185,7 +187,7 @@
       </div>
       <div class="preview" id="previewBox"><iframe id="previewFrame" src="display.html?preview=1" title="Display preview"></iframe></div>
       <div class="relay">
-        <label for="relayLink">Display link for EasyWorship's browser, OBS or another computer (add &amp;bg=black for a flat black background)</label>
+        <label for="relayLink">Display link for EasyWorship's browser, OBS or another computer (the background is switched from this page, using the Background menu below)</label>
         <div class="row">
           <input type="text" id="relayLink" readonly>
           <button class="btn" type="button" id="relayCopy">Copy</button>
@@ -227,6 +229,21 @@
             <option value="lower">Lower third</option>
           </select>
         </label>
+        <label>Background
+          <select id="bg" aria-label="Display background">
+            <option value="picture">Picture (bg.jpg)</option>
+            <option value="path">Golden path (bg-path.jpg)</option>
+            <option value="bible">Open Bible (bg-bible.jpg)</option>
+            <option value="blue">Blue</option>
+            <option value="navy">Dark blue</option>
+            <option value="black">Black (no background)</option>
+            <option value="green">Green</option>
+            <option value="purple">Purple</option>
+            <option value="maroon">Red / maroon</option>
+            <option value="custom">Custom colour…</option>
+          </select>
+        </label>
+        <input type="color" id="bgColor" value="#1747d1" aria-label="Custom background colour" title="Pick any colour" hidden>
         <label class="grow"><input type="checkbox" id="auto"> Show detected verses automatically</label>
         <label class="grow"><input type="checkbox" id="voice" checked> Voice commands: "next", "go back", "go down to 15", "go to John 3:16", "give me NIV", "find me where Solomon died"</label>
         <label class="grow"><input type="checkbox" id="smart" checked> Smart commands: the AI understands any other instruction, e.g. "put it in lower third", "show the second one", "go to the verse after next" (needs ANTHROPIC_API_KEY)</label>
@@ -484,6 +501,31 @@ $("tr").onchange = async () => {
 };
 $("layout").onchange = () => { if (current) publish(current, false); };
 
+/* ---------- background of the display ---------- */
+// Pictures (bg.jpg, bg-path.jpg, bg-bible.jpg) / blue / dark blue / black / green / purple / red / any custom colour.
+// The choice is remembered on this computer and is sent to every display together with each verse,
+// so the TV, EasyWorship and the preview all switch at once.
+function bgValue() {
+  const v = $("bg").value;
+  return v === "custom" ? "custom:" + $("bgColor").value : v;
+}
+function loadBg() {
+  let b = "picture", c = "";
+  try { b = localStorage.getItem("vs:bg") || "picture"; c = localStorage.getItem("vs:bgc") || ""; } catch (_) {}
+  if (/^#[0-9a-fA-F]{6}$/.test(c)) $("bgColor").value = c;
+  $("bg").value = [...$("bg").options].some((o) => o.value === b) ? b : "picture";
+  $("bgColor").hidden = $("bg").value !== "custom";
+}
+function changeBg() {
+  $("bgColor").hidden = $("bg").value !== "custom";
+  try { localStorage.setItem("vs:bg", $("bg").value); localStorage.setItem("vs:bgc", $("bgColor").value); } catch (_) {}
+  if (current) publish(current, false);          // sends the same verse again with the new background
+  else send({ type: "clear", bg: bgValue(), ts: Date.now() });   // nothing on screen: just change the background
+}
+$("bg").onchange = changeBg;
+$("bgColor").oninput = changeBg;
+loadBg();
+
 /* ---------- fetching and showing verses ---------- */
 
 // Cache: the same verse in the same translation is only fetched once. Failed lookups are not kept.
@@ -584,13 +626,13 @@ function send(payload) {
 function publish(verse, record = true) {
   current = verse;
   if (record) { Store.addVerse(verse); refreshSessionBar(); }
-  send({ type: "show", verse, layout: $("layout").value, ts: Date.now() });
+  send({ type: "show", verse, layout: $("layout").value, bg: bgValue(), ts: Date.now() });
   fetchVerse(verse.ref, { nav: "next", unit: "verse" }).catch(() => {});   // get the next verse ready so "next" is instant
   markOnScreen();
 }
 function clearScreen() {
   current = null;
-  send({ type: "clear", ts: Date.now() });
+  send({ type: "clear", bg: bgValue(), ts: Date.now() });
   markOnScreen();
 }
 $("clear").onclick = clearScreen;
