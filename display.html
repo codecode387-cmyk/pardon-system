@@ -18,11 +18,14 @@
   * { box-sizing:border-box; }
   html, body { width:100%; height:100%; margin:0; background-color:#000; }
 
-  /* BACKGROUND PICTURE: the file bg.jpg must sit in the same folder as this page.
-     To change the picture, replace bg.jpg (a 1920x1080 picture looks sharpest on a TV or projector).
-     To make it darker or lighter, change the .68 in the first line below (0 = no darkening, .5 = much darker).
-     If bg.jpg is missing, the old blue gradient shows instead, so the screen is never blank.
-     The background can also be switched from the operator page (Background menu). */
+  /* BACKGROUND PICTURES: these files must sit in the same folder as this page:
+       bg.jpg        the "Picture" background
+       bg-path.jpg   the "Golden path" background
+       bg-bible.jpg  the "Open Bible" background
+     To change a picture, replace its file (a 1920x1080 picture looks sharpest on a TV or projector).
+     To make a picture darker or lighter, change the .68 / .45 / .35 numbers below (0 = no darkening, higher = darker).
+     If a picture file is missing, a plain dark colour or the old blue gradient shows instead, so the screen is never blank.
+     The background is switched from the operator page (Background menu). */
   body {
     display:flex; align-items:center; justify-content:center; overflow:hidden; color:#f4f2ed;
     font-family: Lora, Georgia, "Times New Roman", serif;
@@ -38,13 +41,17 @@
   }
   body.idle { cursor:none; }
 
-  /* ---- Backgrounds chosen from the operator page (no picture). Add your own the same way: .bg-NAME ---- */
+  /* ---- Backgrounds chosen from the operator page. Add your own the same way: .bg-NAME ---- */
   body.bg-blue   { background-color:#0b2a8f; background-image:radial-gradient(1300px 760px at 12% 0%, #3a66e0 0%, transparent 62%), radial-gradient(1000px 700px at 100% 100%, #08195e 0%, transparent 58%); background-size:100% 100%, 100% 100%; background-position:0 0, 0 0; }
   body.bg-navy   { background-color:#080d20; background-image:radial-gradient(1300px 760px at 12% 0%, #1e3170 0%, transparent 62%), radial-gradient(1000px 700px at 100% 100%, #2b1b55 0%, transparent 58%); background-size:100% 100%, 100% 100%; background-position:0 0, 0 0; }
   body.bg-black  { background-color:#000; background-image:none; }
   body.bg-green  { background-color:#05301f; background-image:radial-gradient(1300px 760px at 12% 0%, #1f7a52 0%, transparent 62%), radial-gradient(1000px 700px at 100% 100%, #031a11 0%, transparent 58%); background-size:100% 100%, 100% 100%; background-position:0 0, 0 0; }
   body.bg-purple { background-color:#2a1052; background-image:radial-gradient(1300px 760px at 12% 0%, #6a3bc4 0%, transparent 62%), radial-gradient(1000px 700px at 100% 100%, #160830 0%, transparent 58%); background-size:100% 100%, 100% 100%; background-position:0 0, 0 0; }
   body.bg-maroon { background-color:#4a0d17; background-image:radial-gradient(1300px 760px at 12% 0%, #a3263b 0%, transparent 62%), radial-gradient(1000px 700px at 100% 100%, #270409 0%, transparent 58%); background-size:100% 100%, 100% 100%; background-position:0 0, 0 0; }
+  /* Golden path picture (bg-path.jpg). The .45 is how dark it is laid over the picture. */
+  body.bg-path   { background-color:#120b04; background-image:linear-gradient(rgba(0,0,0,.45), rgba(0,0,0,.45)), url("bg-path.jpg"); background-size:100% 100%, cover; background-position:0 0, center; }
+  /* Open Bible picture (bg-bible.jpg). The .35 is how dark it is laid over the picture. */
+  body.bg-bible  { background-color:#06161c; background-image:linear-gradient(rgba(0,0,0,.35), rgba(0,0,0,.35)), url("bg-bible.jpg"); background-size:100% 100%, cover; background-position:0 0, center bottom; }
   /* bg-custom: the colour is set by the script from the colour picker */
   body.bg-custom { background-image:none; }
 
@@ -160,7 +167,7 @@
   if (qget("alpha") !== null) { addClass(document.body, "alpha"); addClass(document.documentElement, "alpha"); }
   addClass(document.body, "empty");
 
-  // Background chosen on the operator page: "picture", "blue", "navy", "black", "green", "purple", "maroon" or "custom:#rrggbb".
+  // Background chosen on the operator page: "picture", "path", "bible", "blue", "navy", "black", "green", "purple", "maroon" or "custom:#rrggbb".
   // It travels with every verse / clear message, so the display always ends up with the right one, even after a reload.
   var curBg = "";
   function applyBg(b) {
