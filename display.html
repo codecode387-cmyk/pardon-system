@@ -21,7 +21,8 @@
   /* BACKGROUND PICTURE: the file bg.jpg must sit in the same folder as this page.
      To change the picture, replace bg.jpg (a 1920x1080 picture looks sharpest on a TV or projector).
      To make it darker or lighter, change the .68 in the first line below (0 = no darkening, .5 = much darker).
-     If bg.jpg is missing, the old blue gradient shows instead, so the screen is never blank. */
+     If bg.jpg is missing, the old blue gradient shows instead, so the screen is never blank.
+     The background can also be switched from the operator page (Background menu). */
   body {
     display:flex; align-items:center; justify-content:center; overflow:hidden; color:#f4f2ed;
     font-family: Lora, Georgia, "Times New Roman", serif;
@@ -37,26 +38,39 @@
   }
   body.idle { cursor:none; }
 
-  /* ?bg=black : plain black background instead of the picture (clean for EasyWorship / OBS capture) */
+  /* ---- Backgrounds chosen from the operator page (no picture). Add your own the same way: .bg-NAME ---- */
+  body.bg-blue   { background-color:#0b2a8f; background-image:radial-gradient(1300px 760px at 12% 0%, #3a66e0 0%, transparent 62%), radial-gradient(1000px 700px at 100% 100%, #08195e 0%, transparent 58%); background-size:100% 100%, 100% 100%; background-position:0 0, 0 0; }
+  body.bg-navy   { background-color:#080d20; background-image:radial-gradient(1300px 760px at 12% 0%, #1e3170 0%, transparent 62%), radial-gradient(1000px 700px at 100% 100%, #2b1b55 0%, transparent 58%); background-size:100% 100%, 100% 100%; background-position:0 0, 0 0; }
+  body.bg-black  { background-color:#000; background-image:none; }
+  body.bg-green  { background-color:#05301f; background-image:radial-gradient(1300px 760px at 12% 0%, #1f7a52 0%, transparent 62%), radial-gradient(1000px 700px at 100% 100%, #031a11 0%, transparent 58%); background-size:100% 100%, 100% 100%; background-position:0 0, 0 0; }
+  body.bg-purple { background-color:#2a1052; background-image:radial-gradient(1300px 760px at 12% 0%, #6a3bc4 0%, transparent 62%), radial-gradient(1000px 700px at 100% 100%, #160830 0%, transparent 58%); background-size:100% 100%, 100% 100%; background-position:0 0, 0 0; }
+  body.bg-maroon { background-color:#4a0d17; background-image:radial-gradient(1300px 760px at 12% 0%, #a3263b 0%, transparent 62%), radial-gradient(1000px 700px at 100% 100%, #270409 0%, transparent 58%); background-size:100% 100%, 100% 100%; background-position:0 0, 0 0; }
+  /* bg-custom: the colour is set by the script from the colour picker */
+  body.bg-custom { background-image:none; }
+
+  /* ?bg=black in the address: plain black background instead of the picture (clean for EasyWorship / OBS capture).
+     Once the operator page picks a background, that choice replaces this. */
   body.bgblack { background-color:#000; background-image:none; }
 
   /* Everything is centered: the stage sits in the middle of the screen and its text is centered inside it. */
   .stage { display:block; width:88vw; max-width:1500px; margin:0 auto; text-align:center; opacity:0; transition:opacity .08s ease; }
   .stage.show { opacity:1; }
 
-  #ref { display:flex; align-items:center; justify-content:center; margin:0 0 .55em; color:#a9c0ff;
+  /* The reference and the translation sit together on one line: Psalm 1:2 (TPT) */
+  #ref { display:flex; align-items:baseline; justify-content:center; flex-wrap:wrap; margin:0 0 .55em; color:#a9c0ff;
          font-size:5.4vh; font-weight:600; letter-spacing:.005em; text-align:center; text-shadow:0 2px 10px rgba(0,0,0,.75); }
-  #ref::before, #ref::after { content:""; width:56px; height:3px; margin:0 9px; border-radius:2px; background:#a9c0ff; flex:none; }
+  #ref::before, #ref::after { content:""; align-self:center; width:56px; height:3px; margin:0 9px; border-radius:2px; background:#a9c0ff; flex:none; }
+  /* Translation label, shown like (TPT): bold, right beside the reference, so it can be read on the TV */
+  #tr { margin-left:.35em; color:#c9d7ff; font-weight:800; font-size:.8em; letter-spacing:.02em;
+        font-family:Inter, system-ui, "Segoe UI", Arial, sans-serif; }
   /* The soft dark shadow keeps the verse readable over the glowing parts of the picture */
   #text { margin:0 auto; font-weight:500; line-height:1.32; text-align:center; color:#f4f2ed; text-shadow:0 2px 16px rgba(0,0,0,.95), 0 0 4px rgba(0,0,0,.8); }
   .meta { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:center; margin-top:1.3em;
           font-family:Inter, system-ui, "Segoe UI", Arial, sans-serif; text-align:center; text-shadow:0 2px 8px rgba(0,0,0,.75); }
   .meta span { margin:3px 9px; }
-  /* Translation label, shown like (KJV): bold and large so it can be read on the TV */
-  #tr { color:#c9d7ff; font-weight:800; font-size:3.6vh; letter-spacing:.02em; }
   #copy { color:#aab3cf; font-weight:500; font-size:1.4vh; max-width:70ch; }
 
-  /* Lower third: sits at the bottom of the picture, centered, on a dark panel over the background picture.
+  /* Lower third: sits at the bottom of the picture, centered, on a dark panel over the background.
      Add ?alpha=1 only when this page is used as an OBS Browser Source and you want it see-through (no picture). */
   body[data-layout="lower"] { align-items:flex-end; justify-content:center; padding-bottom:5vh; }
   body.alpha[data-layout="lower"] { background-color:transparent; background-image:none; }
@@ -69,7 +83,6 @@
   body[data-layout="lower"] #ref { font-size:3.6vh; margin-bottom:.3em; }
   body[data-layout="lower"] #ref::before, body[data-layout="lower"] #ref::after { display:none; }
   body[data-layout="lower"] .meta { margin-top:.7em; }
-  body[data-layout="lower"] #tr { font-size:3vh; }
 
   #idle { position:fixed; left:0; top:0; right:0; bottom:0; display:none; align-items:center; justify-content:center;
           font-family:Inter, system-ui, "Segoe UI", Arial, sans-serif; color:#5b668c; font-size:28px; }
@@ -88,9 +101,9 @@
 </head>
 <body>
 <main class="stage" id="stage" aria-live="polite">
-  <h1 id="ref"></h1>
+  <h1 id="ref"><span id="refText"></span><span id="tr"></span></h1>
   <p id="text"></p>
-  <div class="meta"><span id="tr"></span><span id="copy"></span></div>
+  <div class="meta"><span id="copy"></span></div>
 </main>
 <div id="idle">Waiting for a verse</div>
 <div id="status" role="status"></div>
@@ -100,7 +113,7 @@
   // Options in the address:
   //   display.html                      same browser as the operator page (instant)
   //   display.html?room=CODE            works in ANY browser or program (EasyWorship browser, OBS, another computer) through the relay
-  //   &bg=black   flat black background      &alpha=1   see-through lower third (OBS Browser Source only)
+  //   &bg=black   flat black background (until the operator page picks one)      &alpha=1   see-through lower third (OBS Browser Source only)
   //   &debug=1    shows a small check panel
 
   // ---- Direct read from Upstash (skips Vercel's security check). READ-ONLY token only: it cannot change or delete anything. ----
@@ -147,6 +160,29 @@
   if (qget("alpha") !== null) { addClass(document.body, "alpha"); addClass(document.documentElement, "alpha"); }
   addClass(document.body, "empty");
 
+  // Background chosen on the operator page: "picture", "blue", "navy", "black", "green", "purple", "maroon" or "custom:#rrggbb".
+  // It travels with every verse / clear message, so the display always ends up with the right one, even after a reload.
+  var curBg = "";
+  function applyBg(b) {
+    if (!b || b === curBg) return;
+    curBg = b;
+    var body = document.body;
+    body.className = body.className.replace(/(^|\s)bg-\S+/g, " ").replace(/\s+/g, " ").replace(/^\s+|\s+$/g, "");
+    removeClass(body, "bgblack");                       // the operator's choice replaces ?bg=black
+    body.style.backgroundColor = "";
+    body.style.backgroundImage = "";
+    if (b.indexOf("custom:") === 0) {
+      var c = b.slice(7);
+      if (/^#[0-9a-fA-F]{6}$/.test(c)) {
+        addClass(body, "bg-custom");
+        body.style.backgroundColor = c;
+        body.style.backgroundImage = "none";
+      }
+    } else if (/^[a-z]+$/.test(b) && b !== "picture") {
+      addClass(body, "bg-" + b);
+    }
+  }
+
   function fit() {
     var t = $("text");
     var lower = document.body.getAttribute("data-layout") === "lower";
@@ -166,9 +202,9 @@
     var stage = $("stage");
     removeClass(stage, "show");
     setTimeout(function () {
-      $("ref").textContent = v.reference;
+      $("refText").textContent = v.reference;
       $("text").textContent = v.text;
-      $("tr").textContent = v.translation ? "(" + v.translation + ")" : "";   // shown as (KJV), (NIV) ...
+      $("tr").textContent = v.translation ? "(" + v.translation + ")" : "";   // shown right beside the reference: Psalm 1:2 (TPT)
       $("copy").textContent = v.copyright || "";
       removeClass(document.body, "empty");
       fit();
@@ -186,6 +222,7 @@
   function apply(m) {
     if (!m || (m.ts && m.ts <= lastTs)) return;
     if (m.ts) lastTs = m.ts;
+    if (m.bg) applyBg(m.bg);
     if (m.type === "show") render(m.verse, m.layout);
     else if (m.type === "clear") clearScreen();
     if (room && !preview && (m.type === "show" || m.type === "clear")) {
@@ -260,7 +297,7 @@
       var el = $("dbg");
       el.className = "on";
       el.textContent = "Verse display check\nroom code:      " + room + "\nchecks made:    " + dbg.polls + "\nlast reply:     " + dbg.http +
-        "\nverse waiting:  " + dbg.state + "\nshown on screen: " + dbg.shown + "\noffline copy:    " + swState +
+        "\nverse waiting:  " + dbg.state + "\nshown on screen: " + dbg.shown + "\nbackground:     " + (curBg || "default") + "\noffline copy:    " + swState +
         "\nthis computer's time: " + new Date().toString() + "\nbrowser: " + navigator.userAgent;
     };
     var relayOk = null;                                   // null = unknown, true = working, false = problem
