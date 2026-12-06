@@ -56,6 +56,8 @@
   .settings { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:14px; }
   .settings label { display:flex; align-items:center; gap:8px; color:var(--mute); font-size:14px; }
   .settings .grow { flex:1; }
+  #bgMsg { flex-basis:100%; margin:0; min-height:18px; color:var(--mute); font-size:13px; }
+  #bgMsg.bad { color:var(--live); }
 
   .svc-bar { display:flex; gap:8px; margin-bottom:6px; }
   .svc-bar input { flex:1; min-width:0; }
@@ -244,6 +246,7 @@
           </select>
         </label>
         <input type="color" id="bgColor" value="#1747d1" aria-label="Custom background colour" title="Pick any colour" hidden>
+        <p id="bgMsg" role="status"></p>
         <label class="grow"><input type="checkbox" id="auto"> Show detected verses automatically</label>
         <label class="grow"><input type="checkbox" id="voice" checked> Voice commands: "next", "go back", "go down to 15", "go to John 3:16", "give me NIV", "find me where Solomon died"</label>
         <label class="grow"><input type="checkbox" id="smart" checked> Smart commands: the AI understands any other instruction, e.g. "put it in lower third", "show the second one", "go to the verse after next" (needs ANTHROPIC_API_KEY)</label>
@@ -503,8 +506,8 @@ $("layout").onchange = () => { if (current) publish(current, false); };
 
 /* ---------- background of the display ---------- */
 // Pictures (bg.jpg, bg-path.jpg, bg-bible.jpg) / blue / dark blue / black / green / purple / red / any custom colour.
-// The choice is remembered on this computer and is sent to every display together with each verse,
-// so the TV, EasyWorship and the preview all switch at once.
+// The choice is remembered on this computer. It is sent to the room screens two ways: with every verse, and on its own
+// through /api/bg (relayBg below), which is the reliable one. The line under the menu tells you if the room got it.
 function bgValue() {
   const v = $("bg").value;
   return v === "custom" ? "custom:" + $("bgColor").value : v;
@@ -516,11 +519,26 @@ function loadBg() {
   $("bg").value = [...$("bg").options].some((o) => o.value === b) ? b : "picture";
   $("bgColor").hidden = $("bg").value !== "custom";
 }
+async function relayBg() {
+  const v = bgValue(), msg = $("bgMsg");
+  const name = v.indexOf("custom:") === 0 ? "custom colour" : $("bg").selectedOptions[0].textContent;
+  try {
+    const r = await fetch("/api/bg?room=" + room, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bg: v }) });
+    const d = await r.json().catch(() => null);
+    if (r.ok) { msg.className = ""; msg.textContent = "Background sent to the room screen: " + name + ". It changes within a second or two."; }
+    else {
+      msg.className = "bad";
+      msg.textContent = "The room screen did NOT get the background: " + ((d && d.error) || "error " + r.status) +
+        (r.status === 404 ? " (the file api/bg.js is not uploaded or not deployed yet)" : "");
+    }
+  } catch (_) { msg.className = "bad"; msg.textContent = "The room screen did NOT get the background (no internet, or api/bg.js is missing)."; }
+}
 function changeBg() {
   $("bgColor").hidden = $("bg").value !== "custom";
   try { localStorage.setItem("vs:bg", $("bg").value); localStorage.setItem("vs:bgc", $("bgColor").value); } catch (_) {}
   if (current) publish(current, false);          // sends the same verse again with the new background
   else send({ type: "clear", bg: bgValue(), ts: Date.now() });   // nothing on screen: just change the background
+  relayBg();
 }
 $("bg").onchange = changeBg;
 $("bgColor").oninput = changeBg;
@@ -617,6 +635,7 @@ relayCall("GET").then(() => {
     relayStatus(false, "This page is open from this computer only (" + location.host + "), so the display link will not work on other computers. Open the operator page from your real website address and copy the link again.");
   }
 });
+relayBg();                                                // tell the room screens the saved background as soon as this page opens
 
 function send(payload) {
   try { localStorage.setItem(LS, JSON.stringify(payload)); } catch (_) {}
