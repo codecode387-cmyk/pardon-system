@@ -168,7 +168,8 @@
   addClass(document.body, "empty");
 
   // Background chosen on the operator page: "picture", "path", "bible", "blue", "navy", "black", "green", "purple", "maroon" or "custom:#rrggbb".
-  // It travels with every verse / clear message, so the display always ends up with the right one, even after a reload.
+  // It reaches the display two ways: inside every verse / clear message, and through its own small relay (api/bg.js),
+  // which is checked once a second. The second way is the one that always works through the room link.
   var curBg = "";
   function applyBg(b) {
     if (!b || b === curBg) return;
@@ -298,13 +299,14 @@
 
   if (room && !preview) {
     var lastChange = new Date().getTime();
-    var dbg = { polls: 0, http: "-", state: "-", shown: "-" };
+    var dbg = { polls: 0, http: "-", state: "-", shown: "-", bg: "-" };
     var showDbg = function () {
       if (!debugOn) return;
       var el = $("dbg");
       el.className = "on";
       el.textContent = "Verse display check\nroom code:      " + room + "\nchecks made:    " + dbg.polls + "\nlast reply:     " + dbg.http +
-        "\nverse waiting:  " + dbg.state + "\nshown on screen: " + dbg.shown + "\nbackground:     " + (curBg || "default") + "\noffline copy:    " + swState +
+        "\nverse waiting:  " + dbg.state + "\nshown on screen: " + dbg.shown + "\nbackground now: " + (curBg || "default") + "\nbackground link: " + dbg.bg +
+        "\noffline copy:    " + swState +
         "\nthis computer's time: " + new Date().toString() + "\nbrowser: " + navigator.userAgent;
     };
     var relayOk = null;                                   // null = unknown, true = working, false = problem
@@ -361,8 +363,31 @@
       });
     };
 
+    // The background has its own channel: checked once a second, straight from Upstash, then from /api/bg if that fails.
+    var bgPoll = function () {
+      getUrl(DIRECT_URL + "/get/" + encodeURIComponent("vs:bg:" + room) + "?_token=" + encodeURIComponent(DIRECT_TOKEN), function (status, d) {
+        if (status >= 200 && status <= 299) {
+          var v = d && d.result;
+          dbg.bg = "direct OK, value: " + (v || "none sent yet");
+          if (v) applyBg(String(v));
+          showDbg();
+          setTimeout(bgPoll, 1000);
+        } else {
+          var firstStatus = status;
+          getUrl("/api/bg?room=" + encodeURIComponent(room) + "&_=" + new Date().getTime(), function (s2, d2) {
+            var v2 = d2 && d2.bg;
+            dbg.bg = (s2 >= 200 && s2 <= 299 ? "site OK, value: " + (v2 || "none sent yet") : "problem " + (s2 || "no answer") + " (direct gave " + (firstStatus || "no answer") + ")");
+            if (s2 >= 200 && s2 <= 299 && v2) applyBg(String(v2));
+            showDbg();
+            setTimeout(bgPoll, 2000);
+          });
+        }
+      });
+    };
+
     setStatus("Connecting to the operator…", false);
     poll();
+    bgPoll();
   } else if (!preview) {
     setStatus("Display ready. Same-browser mode: for another computer, use the link with ?room= from the operator page.", false);
   }
