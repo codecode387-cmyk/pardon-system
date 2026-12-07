@@ -236,6 +236,7 @@
             <option value="picture">Picture (bg.jpg)</option>
             <option value="path">Golden path (bg-path.jpg)</option>
             <option value="bible">Open Bible (bg-bible.jpg)</option>
+            <option value="emerald">Emerald &amp; gold (bg-emerald.jpg)</option>
             <option value="blue">Blue</option>
             <option value="navy">Dark blue</option>
             <option value="black">Black (no background)</option>
@@ -505,7 +506,7 @@ $("tr").onchange = async () => {
 $("layout").onchange = () => { if (current) publish(current, false); };
 
 /* ---------- background of the display ---------- */
-// Pictures (bg.jpg, bg-path.jpg, bg-bible.jpg) / blue / dark blue / black / green / purple / red / any custom colour.
+// Pictures (bg.jpg, bg-path.jpg, bg-bible.jpg, bg-emerald.jpg) / blue / dark blue / black / green / purple / red / any custom colour.
 // The choice is remembered on this computer. It is sent to the room screens two ways: with every verse, and on its own
 // through /api/bg (relayBg below), which is the reliable one. The line under the menu tells you if the room got it.
 function bgValue() {
