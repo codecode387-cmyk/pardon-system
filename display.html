@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#000000">
@@ -12,18 +15,19 @@
      Until they load, Georgia is used. -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Lora:wght@400;500;600&display=swap" rel="stylesheet" media="print"
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Lora:wght@400;500;600;700&display=swap" rel="stylesheet" media="print"
       onload="this.media='all'; if (document.fonts && document.fonts.ready && window.fit) document.fonts.ready.then(window.fit);">
 <style>
   * { box-sizing:border-box; }
   html, body { width:100%; height:100%; margin:0; background-color:#000; }
 
   /* BACKGROUND PICTURES: these files must sit in the same folder as this page:
-       bg.jpg        the "Picture" background
-       bg-path.jpg   the "Golden path" background
-       bg-bible.jpg  the "Open Bible" background
+       bg.jpg           the "Picture" background
+       bg-path.jpg      the "Golden path" background
+       bg-bible.jpg     the "Open Bible" background
+       bg-emerald.jpg   the "Emerald & gold" background
      To change a picture, replace its file (a 1920x1080 picture looks sharpest on a TV or projector).
-     To make a picture darker or lighter, change the .68 / .45 / .35 numbers below (0 = no darkening, higher = darker).
+     To make a picture darker or lighter, change the .68 / .45 / .35 / .25 numbers below (0 = no darkening, higher = darker).
      If a picture file is missing, a plain dark colour or the old blue gradient shows instead, so the screen is never blank.
      The background is switched from the operator page (Background menu). */
   body {
@@ -42,16 +46,18 @@
   body.idle { cursor:none; }
 
   /* ---- Backgrounds chosen from the operator page. Add your own the same way: .bg-NAME ---- */
-  body.bg-blue   { background-color:#0b2a8f; background-image:radial-gradient(1300px 760px at 12% 0%, #3a66e0 0%, transparent 62%), radial-gradient(1000px 700px at 100% 100%, #08195e 0%, transparent 58%); background-size:100% 100%, 100% 100%; background-position:0 0, 0 0; }
-  body.bg-navy   { background-color:#080d20; background-image:radial-gradient(1300px 760px at 12% 0%, #1e3170 0%, transparent 62%), radial-gradient(1000px 700px at 100% 100%, #2b1b55 0%, transparent 58%); background-size:100% 100%, 100% 100%; background-position:0 0, 0 0; }
-  body.bg-black  { background-color:#000; background-image:none; }
-  body.bg-green  { background-color:#05301f; background-image:radial-gradient(1300px 760px at 12% 0%, #1f7a52 0%, transparent 62%), radial-gradient(1000px 700px at 100% 100%, #031a11 0%, transparent 58%); background-size:100% 100%, 100% 100%; background-position:0 0, 0 0; }
-  body.bg-purple { background-color:#2a1052; background-image:radial-gradient(1300px 760px at 12% 0%, #6a3bc4 0%, transparent 62%), radial-gradient(1000px 700px at 100% 100%, #160830 0%, transparent 58%); background-size:100% 100%, 100% 100%; background-position:0 0, 0 0; }
-  body.bg-maroon { background-color:#4a0d17; background-image:radial-gradient(1300px 760px at 12% 0%, #a3263b 0%, transparent 62%), radial-gradient(1000px 700px at 100% 100%, #270409 0%, transparent 58%); background-size:100% 100%, 100% 100%; background-position:0 0, 0 0; }
+  body.bg-blue    { background-color:#0b2a8f; background-image:radial-gradient(1300px 760px at 12% 0%, #3a66e0 0%, transparent 62%), radial-gradient(1000px 700px at 100% 100%, #08195e 0%, transparent 58%); background-size:100% 100%, 100% 100%; background-position:0 0, 0 0; }
+  body.bg-navy    { background-color:#080d20; background-image:radial-gradient(1300px 760px at 12% 0%, #1e3170 0%, transparent 62%), radial-gradient(1000px 700px at 100% 100%, #2b1b55 0%, transparent 58%); background-size:100% 100%, 100% 100%; background-position:0 0, 0 0; }
+  body.bg-black   { background-color:#000; background-image:none; }
+  body.bg-green   { background-color:#05301f; background-image:radial-gradient(1300px 760px at 12% 0%, #1f7a52 0%, transparent 62%), radial-gradient(1000px 700px at 100% 100%, #031a11 0%, transparent 58%); background-size:100% 100%, 100% 100%; background-position:0 0, 0 0; }
+  body.bg-purple  { background-color:#2a1052; background-image:radial-gradient(1300px 760px at 12% 0%, #6a3bc4 0%, transparent 62%), radial-gradient(1000px 700px at 100% 100%, #160830 0%, transparent 58%); background-size:100% 100%, 100% 100%; background-position:0 0, 0 0; }
+  body.bg-maroon  { background-color:#4a0d17; background-image:radial-gradient(1300px 760px at 12% 0%, #a3263b 0%, transparent 62%), radial-gradient(1000px 700px at 100% 100%, #270409 0%, transparent 58%); background-size:100% 100%, 100% 100%; background-position:0 0, 0 0; }
   /* Golden path picture (bg-path.jpg). The .45 is how dark it is laid over the picture. */
-  body.bg-path   { background-color:#120b04; background-image:linear-gradient(rgba(0,0,0,.45), rgba(0,0,0,.45)), url("bg-path.jpg"); background-size:100% 100%, cover; background-position:0 0, center; }
+  body.bg-path    { background-color:#120b04; background-image:linear-gradient(rgba(0,0,0,.45), rgba(0,0,0,.45)), url("bg-path.jpg"); background-size:100% 100%, cover; background-position:0 0, center; }
   /* Open Bible picture (bg-bible.jpg). The .35 is how dark it is laid over the picture. */
-  body.bg-bible  { background-color:#06161c; background-image:linear-gradient(rgba(0,0,0,.35), rgba(0,0,0,.35)), url("bg-bible.jpg"); background-size:100% 100%, cover; background-position:0 0, center bottom; }
+  body.bg-bible   { background-color:#06161c; background-image:linear-gradient(rgba(0,0,0,.35), rgba(0,0,0,.35)), url("bg-bible.jpg"); background-size:100% 100%, cover; background-position:0 0, center bottom; }
+  /* Emerald and gold picture (bg-emerald.jpg). The .25 is how dark it is laid over the picture. */
+  body.bg-emerald { background-color:#06231d; background-image:linear-gradient(rgba(0,0,0,.25), rgba(0,0,0,.25)), url("bg-emerald.jpg"); background-size:100% 100%, cover; background-position:0 0, center; }
   /* bg-custom: the colour is set by the script from the colour picker */
   body.bg-custom { background-image:none; }
 
@@ -70,8 +76,9 @@
   /* Translation label, shown like (TPT): bold, right beside the reference, so it can be read on the TV */
   #tr { margin-left:.35em; color:#c9d7ff; font-weight:800; font-size:.8em; letter-spacing:.02em;
         font-family:Inter, system-ui, "Segoe UI", Arial, sans-serif; }
-  /* The soft dark shadow keeps the verse readable over the glowing parts of the picture */
-  #text { margin:0 auto; font-weight:500; line-height:1.32; text-align:center; color:#f4f2ed; text-shadow:0 2px 16px rgba(0,0,0,.95), 0 0 4px rgba(0,0,0,.8); }
+  /* The verse text. font-weight: 500 = normal, 600 = a bit bolder (now), 700 = bold.
+     The soft dark shadow keeps the verse readable over the glowing parts of the picture */
+  #text { margin:0 auto; font-weight:600; line-height:1.32; text-align:center; color:#f4f2ed; text-shadow:0 2px 16px rgba(0,0,0,.95), 0 0 4px rgba(0,0,0,.8); }
   .meta { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:center; margin-top:1.3em;
           font-family:Inter, system-ui, "Segoe UI", Arial, sans-serif; text-align:center; text-shadow:0 2px 8px rgba(0,0,0,.75); }
   .meta span { margin:3px 9px; }
@@ -121,7 +128,10 @@
   //   display.html                      same browser as the operator page (instant)
   //   display.html?room=CODE            works in ANY browser or program (EasyWorship browser, OBS, another computer) through the relay
   //   &bg=black   flat black background (until the operator page picks one)      &alpha=1   see-through lower third (OBS Browser Source only)
-  //   &debug=1    shows a small check panel
+  //   &debug=1    shows a small check panel (it also shows the build number, so you can tell which version of this page is loaded)
+  //   &v=6        any extra number like this forces a browser that keeps old copies to load the page fresh
+
+  var BUILD = "display v6";
 
   // ---- Direct read from Upstash (skips Vercel's security check). READ-ONLY token only: it cannot change or delete anything. ----
   // If you ever reset the Upstash password, paste the new URL and the new READ-ONLY token here.
@@ -167,9 +177,13 @@
   if (qget("alpha") !== null) { addClass(document.body, "alpha"); addClass(document.documentElement, "alpha"); }
   addClass(document.body, "empty");
 
-  // Background chosen on the operator page: "picture", "path", "bible", "blue", "navy", "black", "green", "purple", "maroon" or "custom:#rrggbb".
+  // Background chosen on the operator page: "picture", "path", "bible", "emerald", "blue", "navy", "black", "green", "purple", "maroon" or "custom:#rrggbb".
   // It reaches the display two ways: inside every verse / clear message, and through its own small relay (api/bg.js),
   // which is checked once a second. The second way is the one that always works through the room link.
+  // BG_BASE gives every background a plain solid colour as well, so even an old browser that cannot draw the gradients
+  // or pictures still changes colour.
+  var BG_BASE = { blue:"#0b2a8f", navy:"#080d20", black:"#000000", green:"#05301f", purple:"#2a1052", maroon:"#4a0d17",
+                  path:"#120b04", bible:"#06161c", emerald:"#06231d" };
   var curBg = "";
   function applyBg(b) {
     if (!b || b === curBg) return;
@@ -188,6 +202,7 @@
       }
     } else if (/^[a-z]+$/.test(b) && b !== "picture") {
       addClass(body, "bg-" + b);
+      if (BG_BASE[b]) body.style.backgroundColor = BG_BASE[b];
     }
   }
 
@@ -304,7 +319,7 @@
       if (!debugOn) return;
       var el = $("dbg");
       el.className = "on";
-      el.textContent = "Verse display check\nroom code:      " + room + "\nchecks made:    " + dbg.polls + "\nlast reply:     " + dbg.http +
+      el.textContent = "Verse display check  (build: " + BUILD + ")\nroom code:      " + room + "\nchecks made:    " + dbg.polls + "\nlast reply:     " + dbg.http +
         "\nverse waiting:  " + dbg.state + "\nshown on screen: " + dbg.shown + "\nbackground now: " + (curBg || "default") + "\nbackground link: " + dbg.bg +
         "\noffline copy:    " + swState +
         "\nthis computer's time: " + new Date().toString() + "\nbrowser: " + navigator.userAgent;
