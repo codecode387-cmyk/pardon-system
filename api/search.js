@@ -3,6 +3,7 @@
 //
 // ANTHROPIC_API_KEY  understands descriptions ("where Jesus died")  (best, works for every translation)
 // BIBLE_API_KEY      exact-word search through API.Bible (falls back to KJV/NIV/WEB when the selected translation can't be searched)
+// BIBLE_API_KEY_2    optional SECOND API.Bible key (for Bibles the first key does not have, e.g. NLT). Both keys are searched.
 // ANTHROPIC_MODEL    optional. If it is wrong, the server retries with a built-in model.
 // SEARCH_BIBLE_ID    optional: an extra API.Bible Bible id to search in
 // OPERATOR_PIN       same PIN as /api/dg-token.
@@ -58,37 +59,53 @@ async function viaAI(q) {
   throw lastErr;
 }
 
-// English Bibles this API.Bible key can use (kept for an hour).
-let bibleCache = { at: 0, list: [] };
-async function listBibles() {
-  if (bibleCache.list.length && Date.now() - bibleCache.at < 3600e3) return bibleCache.list;
-  const r = await fetch("https://rest.api.bible/v1/bibles?language=eng", { headers: { "api-key": process.env.BIBLE_API_KEY } });
+// The API.Bible keys that are set (the first one, then the optional second one).
+const key1 = () => process.env.BIBLE_API_KEY || "";
+const key2 = () => process.env.BIBLE_API_KEY_2 || "";
+const anyBibleKey = () => !!(key1() || key2());
+
+// English Bibles each API.Bible key can use (kept for an hour, per key).
+const bibleCache = new Map();
+async function listBibles(key) {
+  const c = bibleCache.get(key);
+  if (c && c.list.length && Date.now() - c.at < 3600e3) return c.list;
+  const r = await fetch("https://rest.api.bible/v1/bibles?language=eng", { headers: { "api-key": key } });
   if (!r.ok) throw new Error("API.Bible answered " + r.status + " when listing Bibles");
   const list = ((await r.json()).data || []).filter((b) => b && b.id);
-  bibleCache = { at: Date.now(), list };
+  bibleCache.set(key, { at: Date.now(), list });
   return list;
 }
 const abbrOf = (b) => String(b.abbreviationLocal || b.abbreviation || "").toUpperCase();
 
-// Which API.Bible Bibles to search, best first: the selected one, one with the same abbreviation, then fallbacks.
+// Which API.Bible Bibles to search, best first, each with the key that can open it:
+// the selected one, one with the same abbreviation (from either key), then fallbacks.
 async function chooseBibleIds(t, abbr) {
-  const ids = [];
-  const add = (id) => { if (id && !ids.includes(id)) ids.push(id); };
-  if (t.startsWith("bible:")) add(t.slice(6));
-  let list = [];
-  try { list = await listBibles(); } catch (e) { if (!ids.length && !process.env.SEARCH_BIBLE_ID) throw e; }
+  const picks = [];                                        // [{ id, key }]
+  const add = (id, key) => { if (id && key && !picks.some((p) => p.id === id)) picks.push({ id, key }); };
+  if (t.startsWith("bible:") && key1()) add(t.slice(6), key1());
+  if (t.startsWith("bible2:") && key2()) add(t.slice(7), key2());
+
+  const lists = [];                                        // [{ key, list }]
+  let lastErr = null;
+  for (const key of [key1(), key2()].filter(Boolean)) {
+    try { lists.push({ key, list: await listBibles(key) }); } catch (e) { lastErr = e; }
+  }
+  if (!lists.length && !picks.length && !process.env.SEARCH_BIBLE_ID) throw lastErr || new Error("No API.Bible key is set.");
+
   const want = String(abbr || "").toUpperCase();
-  if (want) for (const b of list) if (abbrOf(b) === want) add(b.id);
-  add(process.env.SEARCH_BIBLE_ID);
-  for (const p of ["KJV", "NIV", "WEB", "ASV", "NKJV"]) { const b = list.find((x) => abbrOf(x) === p); if (b) add(b.id); }
-  if (!ids.length && list[0]) add(list[0].id);
-  if (!ids.length) throw new Error("Your API.Bible key has no English Bibles enabled. Enable some in the API.Bible dashboard.");
-  return ids;
+  if (want) for (const { key, list } of lists) for (const b of list) if (abbrOf(b) === want) add(b.id, key);
+  add(process.env.SEARCH_BIBLE_ID, key1() || key2());
+  for (const p of ["KJV", "NIV", "WEB", "ASV", "NKJV"]) {
+    for (const { key, list } of lists) { const b = list.find((x) => abbrOf(x) === p); if (b) add(b.id, key); }
+  }
+  if (!picks.length) for (const { key, list } of lists) if (list[0]) { add(list[0].id, key); break; }
+  if (!picks.length) throw new Error("Your API.Bible key has no English Bibles enabled. Enable some in the API.Bible dashboard.");
+  return picks;
 }
 
-async function viaBible(q, bibleId) {
+async function viaBible(q, bibleId, key) {
   const url = `https://rest.api.bible/v1/bibles/${encodeURIComponent(bibleId)}/search?query=${encodeURIComponent(q)}&limit=6&sort=relevance`;
-  const r = await fetch(url, { headers: { "api-key": process.env.BIBLE_API_KEY } });
+  const r = await fetch(url, { headers: { "api-key": key } });
   if (!r.ok) throw new Error("API.Bible answered " + r.status);
   const d = await r.json();
   const verses = (d.data && d.data.verses) || [];
@@ -106,7 +123,7 @@ module.exports = async (req, res) => {
   if (q.length < 3) return res.status(400).json({ error: "Type a few more words" });
   const t = String(req.query.t || "");
   const abbr = String(req.query.abbr || "").slice(0, 20);
-  const hasAI = !!process.env.ANTHROPIC_API_KEY, hasBible = !!process.env.BIBLE_API_KEY;
+  const hasAI = !!process.env.ANTHROPIC_API_KEY, hasBible = anyBibleKey();
 
   if (!hasAI && !hasBible) {
     return res.status(501).json({ error: "Search is not set up on the server. Add ANTHROPIC_API_KEY (best) or BIBLE_API_KEY in Vercel and redeploy." });
@@ -117,11 +134,11 @@ module.exports = async (req, res) => {
   if (hasAI) jobs.push(withTimeout(viaAI(q), 9000).then((refs) => ({ tag: "ai", refs })).catch((e) => { errors.push("AI: " + e.message); return { tag: "ai", refs: [] }; }));
   if (hasBible) {
     jobs.push(withTimeout((async () => {
-      const ids = await chooseBibleIds(t, abbr);
+      const picks = await chooseBibleIds(t, abbr);
       const out = [];
-      for (const id of ids.slice(0, hasAI ? 1 : 3)) {
+      for (const { id, key } of picks.slice(0, hasAI ? 1 : 3)) {
         if (out.length >= 6) break;
-        try { out.push(...await viaBible(q, id)); } catch (e) { errors.push("Bible: " + e.message); }
+        try { out.push(...await viaBible(q, id, key)); } catch (e) { errors.push("Bible: " + e.message); }
       }
       return out;
     })(), 8500).then((refs) => ({ tag: "bible", refs })).catch((e) => { errors.push("Bible: " + e.message); return { tag: "bible", refs: [] }; }));
