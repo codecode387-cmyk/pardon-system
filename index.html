@@ -607,7 +607,10 @@ function fetchVerse(ref, step) {
 
 async function fetchVerseRaw(ref, step) {
   const t = $("tr").value;
-  const done = (d) => ({ ref: d.ref || ref, reference: d.reference, text: d.text, translation: trLabel(), copyright: d.copyright || "" });
+  // Translations whose copyright notice is NOT sent to the display screen. Add or remove abbreviations here.
+  const HIDE_COPYRIGHT = ["NLT", "GNT"];
+  const done = (d) => ({ ref: d.ref || ref, reference: d.reference, text: d.text, translation: trLabel(),
+    copyright: HIDE_COPYRIGHT.includes(String(trLabel()).toUpperCase()) ? "" : (d.copyright || "") });
   const hasCore = typeof BibleCore !== "undefined";
   const direct = () => BibleCore.lookup({ ref, t, nav: step && step.nav, unit: step && step.unit }, { bibleKey: localKey(), bibleKey2: key2(), yvKey: yvKey() }).then(done);
   if (hasCore && t.startsWith("yv:")) return direct();                     // YouVersion goes straight from this browser
