@@ -259,12 +259,18 @@
             <button class="btn ghost" type="button" id="bkeyClear">Remove key</button>
           </div>
           <div class="keybox">
+            <div class="keylabel">Second API.Bible key (adds only the Bibles the first key does not have, e.g. NLT)</div>
+            <input type="password" id="bkey2" placeholder="Paste your second API.Bible key" autocomplete="off" aria-label="Second API.Bible key">
+            <button class="btn primary" type="button" id="bkey2Save">Save key</button>
+            <button class="btn ghost" type="button" id="bkey2Clear">Remove key</button>
+          </div>
+          <div class="keybox">
             <div class="keylabel">YouVersion key</div>
             <input type="password" id="ykey" placeholder="Paste your YouVersion key" autocomplete="off" aria-label="YouVersion key">
             <button class="btn primary" type="button" id="ykeySave">Save key</button>
             <button class="btn ghost" type="button" id="ykeyClear">Remove key</button>
           </div>
-          <p>The keys are saved only in this browser on this computer. A YouVersion key is already built in; paste a different one to replace it.</p>
+          <p>The keys are saved only in this browser on this computer. A YouVersion key and a second API.Bible key are already built in; paste a different one to replace it.</p>
         </details>
       </div>
     </section>
@@ -318,6 +324,16 @@ function yvKey() {
   return s || DEFAULT_YV_KEY;
 }
 
+// Second API.Bible key (for Bibles the first key does not have, e.g. NLT). Built in, can be replaced or switched off.
+// If this key was cut short when copied (API.Bible keys are usually 32 characters), paste the full one in the second key box.
+const DEFAULT_BIBLE_KEY2 = "3rK0PlsUrjpvlLs6YNSv5";
+function key2() {
+  let s = "";
+  try { s = localStorage.getItem("vs:bkey2") || ""; } catch (_) {}
+  if (s === "off") return "";
+  return s || DEFAULT_BIBLE_KEY2;
+}
+
 const LS = "vs:current";
 const channel = new BroadcastChannel("verse-screen");
 try { localStorage.removeItem(LS); } catch (_) {}   // start every session with a blank screen
@@ -368,6 +384,19 @@ async function addYouVersion(data) {
   }
 }
 
+// Adds the Bibles of the SECOND API.Bible key, but only those the first key (or the free list) does not already have,
+// so nothing is listed twice. They load straight from this browser.
+async function addSecondBible(data) {
+  data.b2Found = []; data.b2Warnings = [];
+  const k = key2();
+  if (!k || typeof BibleCore === "undefined" || !BibleCore.listApiBible2) return;
+  try {
+    const r = await BibleCore.listApiBible2(k, ["eng"], data.translations);
+    data.translations = data.translations.concat(r.extra);
+    data.b2Found = r.extra.map((b) => b.abbr);
+  } catch (e) { data.b2Warnings = [e.message || "Could not load the second key's Bibles."]; }
+}
+
 async function loadTranslations() {
   let data, err = "";
   try {
@@ -386,6 +415,7 @@ async function loadTranslations() {
     via = "browser";
   }
   await addYouVersion(data);
+  await addSecondBible(data);
   translationInfo = data;
   diagnose(data, err, via);
   const sel = $("tr");
@@ -409,10 +439,12 @@ async function loadTranslations() {
 
   const warn = (data.warnings || [])[0];
   const yvWarn = (data.yvWarnings || [])[0];
+  const b2Warn = (data.b2Warnings || [])[0];
   let dismissed = false;
   try { dismissed = localStorage.getItem("vs:notice") === "1"; } catch (_) {}
   if (warn && (via === "browser" || data.bible)) showNotice(warn);       // only speak up when a key you added has a problem
   else if (yvWarn) showNotice("YouVersion: " + yvWarn);
+  else if (b2Warn) showNotice("Second API.Bible key: " + b2Warn);
   else if (!dismissed && data.hint) showNotice(data.hint);
 }
 function diagnose(data, err, via) {
@@ -428,6 +460,10 @@ function diagnose(data, err, via) {
       if (data.hint) lines.push(data.hint);
     }
   }
+  if (key2()) {
+    if (data.b2Warnings && data.b2Warnings.length) lines.push("Second API.Bible key problem: " + data.b2Warnings[0]);
+    else lines.push(`The second API.Bible key added ${(data.b2Found || []).length} Bible(s) that the first key does not have: ${(data.b2Found || []).join(", ") || "none"}.`);
+  } else lines.push("The second API.Bible key is off. Paste a key below and click Save key to turn it on.");
   if (!yvKey()) lines.push("YouVersion is off. Paste a YouVersion key below and click Save key to turn it on.");
   else if (data.yvWarnings && data.yvWarnings.length) lines.push("YouVersion problem: " + data.yvWarnings[0]);
   else {
@@ -445,6 +481,15 @@ $("bkeySave").onclick = () => {
 $("bkeyClear").onclick = () => { try { localStorage.removeItem("vs:bkey"); } catch (_) {} location.reload(); };
 if (localKey()) $("bkey").placeholder = "A key is saved in this browser. Paste a new one to replace it.";
 
+$("bkey2Save").onclick = () => {
+  const k = $("bkey2").value.trim();
+  if (!k) return;
+  try { localStorage.setItem("vs:bkey2", k); } catch (_) {}
+  location.reload();
+};
+$("bkey2Clear").onclick = () => { try { localStorage.setItem("vs:bkey2", "off"); } catch (_) {} location.reload(); };
+$("bkey2").placeholder = key2() ? "A second key is in use. Paste a new one to replace it." : "Paste your second API.Bible key";
+
 $("ykeySave").onclick = () => {
   const k = $("ykey").value.trim();
   if (!k) return;
@@ -458,8 +503,8 @@ function showNotice(t) { $("noticeTxt").textContent = t; $("notice").hidden = fa
 $("noticeX").onclick = () => { $("notice").hidden = true; try { localStorage.setItem("vs:notice", "1"); } catch (_) {} };
 
 // Quick translation buttons beside the screen preview. Change the abbreviations here to change the buttons.
-const QUICK = ["KJV", "TPT", "AMP", "NIV", "WMB"];
-const QUICK_ORDER = { KJV: ["free:", "yv:", "bible:"], other: ["yv:", "bible:", "free:"] };   // which source to prefer when a translation exists in several
+const QUICK = ["KJV", "TPT", "AMP", "NIV", "NLT", "GNT", "WMB"];
+const QUICK_ORDER = { KJV: ["free:", "yv:", "bible:", "bible2:"], other: ["yv:", "bible:", "bible2:", "free:"] };   // which source to prefer when a translation exists in several
 function quickOption(abbr) {
   const opts = [...$("tr").options];
   const cur = $("tr").selectedOptions[0];
@@ -564,8 +609,9 @@ async function fetchVerseRaw(ref, step) {
   const t = $("tr").value;
   const done = (d) => ({ ref: d.ref || ref, reference: d.reference, text: d.text, translation: trLabel(), copyright: d.copyright || "" });
   const hasCore = typeof BibleCore !== "undefined";
-  const direct = () => BibleCore.lookup({ ref, t, nav: step && step.nav, unit: step && step.unit }, { bibleKey: localKey(), yvKey: yvKey() }).then(done);
+  const direct = () => BibleCore.lookup({ ref, t, nav: step && step.nav, unit: step && step.unit }, { bibleKey: localKey(), bibleKey2: key2(), yvKey: yvKey() }).then(done);
   if (hasCore && t.startsWith("yv:")) return direct();                     // YouVersion goes straight from this browser
+  if (hasCore && t.startsWith("bible2:")) return direct();                 // second API.Bible key goes straight from this browser
   if (hasCore && localKey() && t.startsWith("bible:")) return direct();   // key saved in this browser
   try {                                                                    // 1st choice: your own /api function
     const nav = step ? `&nav=${step.nav}&unit=${step.unit}` : "";
