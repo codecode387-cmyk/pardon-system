@@ -1,6 +1,7 @@
 // Looks up Bible text straight from the browser, so the app still works when the /api folder is missing.
 // It talks to bible-api.com (free translations), to API.Bible (NIV, NLT and others) and to YouVersion,
 // using keys that you paste into the page. The keys are kept only in this browser, never in GitHub.
+// A SECOND API.Bible key is supported too: it only adds Bibles the first key does not have (no duplicates).
 (function (root) {
   const CODES = {
     "Genesis":"GEN","Exodus":"EXO","Leviticus":"LEV","Numbers":"NUM","Deuteronomy":"DEU","Joshua":"JOS","Judges":"JDG","Ruth":"RUT",
@@ -195,13 +196,37 @@
     return out.sort((a, b) => rank(a.abbr) - rank(b.abbr) || a.name.localeCompare(b.name));
   }
 
+  /* ---------- second API.Bible key: only adds the Bibles the first key does not have ---------- */
+  // existing = the translations already in the list. A Bible is skipped when its abbreviation (or id) is already
+  // there from the first key or from the free list, so nothing shows up twice.
+  async function listApiBible2(key, langs, existing) {
+    let r;
+    try { r = await fetch("https://rest.api.bible/v1/bibles", { headers: { "api-key": key } }); }
+    catch (_) { throw new Error("Could not reach API.Bible with the second key. Check the internet, and the allowed domains for that key in the API.Bible dashboard."); }
+    if (!r.ok) throw new Error("API.Bible rejected the second key (status " + r.status + "). Check that it was copied completely.");
+    const d = await r.json();
+    const haveAbbr = new Set(), haveId = new Set();
+    (existing || []).filter((t) => t.group === "API.Bible" || t.group === "Free").forEach((t) => {
+      haveAbbr.add(String(t.abbr).toUpperCase());
+      haveId.add(String(t.id).replace(/^(bible2?|free):/, ""));
+    });
+    const all = (d.data || [])
+      .filter((b) => b.language && (langs || ["eng"]).includes(b.language.id))
+      .map((b) => ({ id: "bible2:" + b.id, abbr: b.abbreviationLocal || b.abbreviation || b.name, name: b.nameLocal || b.name, group: "API.Bible" }));
+    const extra = all
+      .filter((b) => !haveAbbr.has(String(b.abbr).toUpperCase()) && !haveId.has(b.id.slice(7)))
+      .sort((a, b) => rank(a.abbr) - rank(b.abbr) || a.name.localeCompare(b.name));
+    return { extra, total: all.length };
+  }
+
   const load = (t, p, keys) =>
+    t.startsWith("bible2:") ? fromApiBible(t.slice(7), p, keys.bibleKey2) :
     t.startsWith("bible:") ? fromApiBible(t.slice(6), p, keys.bibleKey) :
     t.startsWith("yv:") ? fromYouVersion(t.slice(3), p, keys.yvKey) :
     t === "esv" ? Promise.reject(new Fail(501, "ESV needs the server setup. Pick another translation.")) :
     fromFree(t.replace(/^free:/, ""), p);
 
-  // q = { ref, t, nav, unit }   keys = { bibleKey, yvKey }
+  // q = { ref, t, nav, unit }   keys = { bibleKey, bibleKey2, yvKey }
   async function lookup(q, keys) {
     keys = keys || {};
     const t = String(q.t || "free:kjv");
@@ -268,6 +293,6 @@
     return { translations: list, ...info };
   }
 
-  const API = { lookup, listTranslations, searchApiBible, parseRef, fmt };
+  const API = { lookup, listTranslations, searchApiBible, listApiBible2, parseRef, fmt };
   if (typeof module !== "undefined" && module.exports) module.exports = API; else root.BibleCore = API;
 })(typeof window !== "undefined" ? window : globalThis);
