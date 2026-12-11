@@ -76,6 +76,13 @@
   /* Translation label, shown like (TPT): bold, right beside the reference, so it can be read on the TV */
   #tr { margin-left:.35em; color:#c9d7ff; font-weight:800; font-size:.8em; letter-spacing:.02em;
         font-family:Inter, system-ui, "Segoe UI", Arial, sans-serif; }
+
+  /* GREEN BACKGROUND: the reference (Genesis 1:2 (KJV)) turns yellow, with its two little lines.
+     The verse text itself is NOT changed. To change the yellow, change #ffe14d in the three lines below. */
+  body.bg-green #ref { color:#ffe14d; }
+  body.bg-green #ref::before, body.bg-green #ref::after { background:#ffe14d; }
+  body.bg-green #tr { color:#ffe14d; }
+
   /* The verse text. font-weight: 500 = normal, 600 = a bit bolder (now), 700 = bold.
      The soft dark shadow keeps the verse readable over the glowing parts of the picture */
   #text { margin:0 auto; font-weight:600; line-height:1.32; text-align:center; color:#f4f2ed; text-shadow:0 2px 16px rgba(0,0,0,.95), 0 0 4px rgba(0,0,0,.8); }
