@@ -731,6 +731,8 @@ async function loadItem(it, autoShow) {
     btn.disabled = false; steps.forEach((b) => { b.disabled = false; });
     if (autoShow) publish(it.verse);
   } catch (e) {
+    // A search result that does not exist in this translation is quietly dropped (as long as other results remain).
+    if (it.fromSearch && items.length > 1) { removeItem(it); return; }
     it.verse = null;
     snip.textContent = e.message;
   }
@@ -754,7 +756,7 @@ async function stepItem(it, nav, unit) {
   finally { it.busy = false; steps.forEach((b) => { b.disabled = false; }); }
 }
 
-function addItem(ref, autoShow) {
+function addItem(ref, autoShow, fromSearch) {
   const el = document.createElement("article");
   el.className = "item";
   el.innerHTML = `<div><h3><span class="name"></span><span class="tag"></span></h3><p class="snippet"></p></div>
@@ -768,7 +770,7 @@ function addItem(ref, autoShow) {
       </div>
     </div>`;
   el.querySelector(".name").textContent = ref;
-  const it = { ref, el, verse: null, busy: false };
+  const it = { ref, el, verse: null, busy: false, fromSearch: !!fromSearch };
   el.querySelector(".show").onclick = () => it.verse && publish(it.verse);
   el.querySelector(".dismiss").onclick = () => removeItem(it);
   el.querySelectorAll(".step").forEach((b) => { b.onclick = () => stepItem(it, b.dataset.nav, b.dataset.unit); });
@@ -1253,9 +1255,9 @@ mref.addEventListener("blur", () => setTimeout(hideSug, 120));
 
 /* ---------- search by words or description ---------- */
 // A reference such as "John 11:35" is the same in every translation. The server (/api/search) finds candidate references
-// (Claude and/or exact-word search in a matching API.Bible Bible). Then THIS page loads every candidate in the translation
-// you selected (KJV, NKJV, AMP, TPT, any YouVersion one), drops references that do not load, and (for word searches)
-// sorts them by how well the words match that translation's real text.
+// (Claude and/or exact-word search in a matching API.Bible Bible). This page then puts the candidates in the list AT ONCE
+// and each card loads its verse in the translation you selected (KJV, NKJV, AMP, TPT, any YouVersion one) at the same time.
+// A candidate that does not exist in that translation is dropped when it fails to load.
 // Nothing reaches the screen until you press Show.
 const STOPWORDS = new Set("the and for that with this from have you your his her him not was are but who which will shall unto they them their there then than into out all one say said what when where how why does did has had".split(" "));
 const stemWord = (w) => { w = w.replace(/(ing|eth|est|ed|es|ly|s)$/, ""); return w.length > 6 ? w.slice(0, 6) : w; };
@@ -1323,41 +1325,36 @@ async function searchAny(q) {
   return res;
 }
 
-// Loads each candidate in the SELECTED translation. References that do not exist or will not load are dropped.
-// keepOrder = true for AI/topic answers (already best-first); false = sort by how well the words match.
-async function checkRefs(q, refs, keepOrder) {
-  const uniq = [...new Set(refs.slice(0, 8).map((r) => { const f = detectReferences(r); return f.length ? f[0] : r; }))];
-  const got = await Promise.all(uniq.map(async (ref, i) => {
-    try { const v = await fetchVerse(ref); return { ref, i, score: matchScore(q, v.text) }; }
-    catch (_) { return { ref, i, score: -1, bad: true }; }
-  }));
-  const good = got.filter((x) => !x.bad);
-  const use = good.length ? good : got;                 // if nothing loads, show them anyway so the error is visible
-  if (!keepOrder) use.sort((a, b) => b.score - a.score || a.i - b.i);
-  return { refs: use.map((x) => x.ref), best: good.length ? Math.max(...good.map((x) => x.score)) : -1, dropped: got.length - good.length };
+// Remembers answers, so searching the same words again in the same translation is instant (no waiting on the server).
+const searchCache = new Map();
+async function searchCached(q) {
+  const key = trLabel() + "|" + q.toLowerCase().replace(/\s+/g, " ").trim();
+  if (searchCache.has(key)) return searchCache.get(key);
+  const res = await searchAny(q);
+  if (res.refs.length) {
+    searchCache.set(key, res);
+    if (searchCache.size > 50) searchCache.delete(searchCache.keys().next().value);
+  }
+  return res;
 }
 
-// Typed or spoken: finds the places, lists them (best first) and tells you where they are. You then say "show it" or press Show.
+// Typed or spoken: finds the places and lists them (best first) at once. The cards fill in as each verse loads.
+// You then say "show it" or press Show.
 async function runSearch(q) {
   if (q.length < 3) { setMsg("Type a few more words."); return; }
   $("searchBtn").disabled = true;
   setMsg("Searching…"); showNav("Searching for: " + q);
   try {
     const local = typeof findTopics === "function" ? findTopics(q) : [];      // well-known passages: instant, no internet or AI needed
-    const { refs: found, via, hint } = local.length ? { refs: local, via: ["local"], hint: "" } : await searchAny(q);
+    const { refs: found, via, hint } = local.length ? { refs: local, via: ["local"], hint: "" } : await searchCached(q);
     if (!found.length) { const why = hint || "Nothing found. Try different words."; setMsg(why); showNav("Nothing found for: " + q + ". " + why, true); return; }
-    setMsg("Checking in " + trLabel() + "…");
-    const smart = via.includes("ai") || via.includes("local");
-    const checked = await checkRefs(q, found, smart);
-    let refs = checked.refs;
-    let note = "";
-    if (!smart && checked.best >= 0 && checked.best < 0.5) note = " The words may be worded differently in " + trLabel() + ", so check it before showing.";
+    const refs = [...new Set(found.slice(0, 6).map((r) => { const f = detectReferences(r); return f.length ? f[0] : r; }))];
     const top = refs.slice(0, 3).join(", ") + (refs.length > 3 ? " and " + (refs.length - 3) + " more" : "");
-    setMsg("Found: " + top + ". Best match first, shown in " + trLabel() + "." + note);
+    setMsg("Found: " + top + ". Best match first, shown in " + trLabel() + ".");
     showNav("Found: " + top + ' - say "show it" to put the first one on screen');
     refs.slice().reverse().forEach((ref, i, arr) => {           // reversed so the best match ends up on top
       seen.set(lower(ref), Date.now());
-      addItem(ref, i === arr.length - 1 && $("auto").checked);
+      addItem(ref, i === arr.length - 1 && $("auto").checked, true);
     });
   } catch (err) { setMsg(err.message); showNav(err.message, true); }
   finally { $("searchBtn").disabled = false; }
