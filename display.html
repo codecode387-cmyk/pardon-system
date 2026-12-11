@@ -66,7 +66,7 @@
   body.bgblack { background-color:#000; background-image:none; }
 
   /* Everything is centered: the stage sits in the middle of the screen and its text is centered inside it. */
-  .stage { display:block; width:88vw; max-width:1500px; margin:0 auto; text-align:center; opacity:0; transition:opacity .08s ease; }
+  .stage { display:block; width:88vw; max-width:1500px; margin:0 auto; text-align:center; opacity:0; transition:opacity .05s ease; }
   .stage.show { opacity:1; }
 
   /* The reference and the translation sit together on one line: Psalm 1:2 (TPT) */
@@ -129,14 +129,21 @@
   //   display.html?room=CODE            works in ANY browser or program (EasyWorship browser, OBS, another computer) through the relay
   //   &bg=black   flat black background (until the operator page picks one)      &alpha=1   see-through lower third (OBS Browser Source only)
   //   &debug=1    shows a small check panel (it also shows the build number, so you can tell which version of this page is loaded)
-  //   &v=6        any extra number like this forces a browser that keeps old copies to load the page fresh
+  //   &v=7        any extra number like this forces a browser that keeps old copies to load the page fresh
 
-  var BUILD = "display v6";
+  var BUILD = "display v7 (fast)";
 
   // ---- Direct read from Upstash (skips Vercel's security check). READ-ONLY token only: it cannot change or delete anything. ----
   // If you ever reset the Upstash password, paste the new URL and the new READ-ONLY token here.
   var DIRECT_URL   = "https://suitable-anteater-202071.upstash.io";
   var DIRECT_TOKEN = "ggAAAAAAAxVXAAIgcDFea3NTwEAJEeJILYh-FAHZVpfHOjcbCV8iK1Udlt1VzQ";
+
+  // ---- Speed settings (milliseconds between checks) ----
+  // While something has just changed the page checks very often; when nothing happens it relaxes to save Upstash requests.
+  // Lower numbers = faster but more Upstash requests. Each check is one request (verse and background are read together).
+  var FAST_MS = 100;            // right after a change
+  var IDLE_MS = 500;            // when nothing has changed for a while
+  var ACTIVE_FOR = 45000;       // how long the fast speed lasts after the last change
 
   function qget(name) {
     var m = new RegExp("[?&]" + name + "(?:=([^&]*))?(?:&|$)").exec(location.search);
@@ -150,6 +157,7 @@
   var LAST = "vs:last:" + room;                           // the last thing shown through the relay, so a reload shows it again at once
   var $ = function (id) { return document.getElementById(id); };
   var lastTs = 0, hideTimer = null, statusTimer = null;
+  var activeAt = new Date().getTime();                    // time of the last change seen (verse or background)
   var MAX_AGE = 6 * 3600 * 1000;
   var RELAY_AGE = 12 * 3600 * 1000;                       // a verse sent more than 12 hours ago is not shown again by itself
   var swState = "not supported by this browser";
@@ -178,8 +186,8 @@
   addClass(document.body, "empty");
 
   // Background chosen on the operator page: "picture", "path", "bible", "emerald", "blue", "navy", "black", "green", "purple", "maroon" or "custom:#rrggbb".
-  // It reaches the display two ways: inside every verse / clear message, and through its own small relay (api/bg.js),
-  // which is checked once a second. The second way is the one that always works through the room link.
+  // It reaches the display two ways: inside every verse / clear message, and through its own small relay key,
+  // which is read together with the verse on every check. The second way is the one that always works through the room link.
   // BG_BASE gives every background a plain solid colour as well, so even an old browser that cannot draw the gradients
   // or pictures still changes colour.
   var BG_BASE = { blue:"#0b2a8f", navy:"#080d20", black:"#000000", green:"#05301f", purple:"#2a1052", maroon:"#4a0d17",
@@ -188,6 +196,7 @@
   function applyBg(b) {
     if (!b || b === curBg) return;
     curBg = b;
+    activeAt = new Date().getTime();
     var body = document.body;
     body.className = body.className.replace(/(^|\s)bg-\S+/g, " ").replace(/\s+/g, " ").replace(/^\s+|\s+$/g, "");
     removeClass(body, "bgblack");                       // the operator's choice replaces ?bg=black
@@ -220,19 +229,16 @@
   }
   window.fit = fit;
 
+  // Shows the verse at once (no waiting): the text is swapped and sized in the same moment, then the screen is made visible.
   function render(v, layout) {
     document.body.setAttribute("data-layout", layout || "full");
-    var stage = $("stage");
-    removeClass(stage, "show");
-    setTimeout(function () {
-      $("refText").textContent = v.reference;
-      $("text").textContent = v.text;
-      $("tr").textContent = v.translation ? "(" + v.translation + ")" : "";   // shown right beside the reference: Psalm 1:2 (TPT)
-      $("copy").textContent = v.copyright || "";
-      removeClass(document.body, "empty");
-      fit();
-      addClass(stage, "show");
-    }, 30);
+    $("refText").textContent = v.reference;
+    $("text").textContent = v.text;
+    $("tr").textContent = v.translation ? "(" + v.translation + ")" : "";   // shown right beside the reference: Psalm 1:2 (TPT)
+    $("copy").textContent = v.copyright || "";
+    removeClass(document.body, "empty");
+    fit();
+    addClass($("stage"), "show");
   }
 
   function clearScreen() {
@@ -245,6 +251,7 @@
   function apply(m) {
     if (!m || (m.ts && m.ts <= lastTs)) return;
     if (m.ts) lastTs = m.ts;
+    activeAt = new Date().getTime();
     if (m.bg) applyBg(m.bg);
     if (m.type === "show") render(m.verse, m.layout);
     else if (m.type === "clear") clearScreen();
@@ -298,22 +305,23 @@
     try { x.open("GET", url, true); x.send(); } catch (e) { finish(0, null, null); }
   }
 
-  // Way 1: read straight from Upstash. Way 2 (only if way 1 fails): the site's own /api/state.
+  // Way 1: read straight from Upstash, the verse and the background in ONE request (MGET).
+  // Way 2 (only if way 1 fails): the site's own /api/state and /api/bg.
   function directUrl() {
-    return DIRECT_URL + "/get/" + encodeURIComponent("vs:room:" + room) + "?_token=" + encodeURIComponent(DIRECT_TOKEN);
+    return DIRECT_URL + "/mget/" + encodeURIComponent("vs:room:" + room) + "/" + encodeURIComponent("vs:bg:" + room) +
+      "?_token=" + encodeURIComponent(DIRECT_TOKEN);
   }
   function siteUrl() {
     return "/api/state?room=" + encodeURIComponent(room) + "&_=" + new Date().getTime();   // the extra number stops old browsers from reusing an old answer
   }
-  // Upstash answers {"result": "<json text>"} or {"result": null}. Turn it into {state: ...} like the site route does.
+  // Upstash answers {"result": ["<json text>", "<background>"]}. Turn it into {state: ..., bg: ...}.
   function fromDirect(d) {
-    var raw = d && d.result, s = null;
+    var arr = (d && d.result) || [], s = null, raw = arr[0];
     if (raw) { try { s = JSON.parse(raw); } catch (e) { s = null; } }
-    return { state: s };
+    return { state: s, bg: arr[1] || "" };
   }
 
   if (room && !preview) {
-    var lastChange = new Date().getTime();
     var dbg = { polls: 0, http: "-", state: "-", shown: "-", bg: "-" };
     var showDbg = function () {
       if (!debugOn) return;
@@ -348,61 +356,48 @@
         dbg.state = s ? (s.type + (s.verse ? " " + s.verse.reference : "") + ((s.ts && serverNow) ? ", sent " + Math.round((serverNow - s.ts) / 60000) + " min ago" : "")) : "none yet (show a verse on the operator page)";
         // The saved verse is forgotten by the server after 12 hours, so an age check is only done when the server's clock is available.
         var tooOld = s && s.ts && serverNow && (serverNow - s.ts > RELAY_AGE);
-        if (s && !tooOld) {
-          var before = lastTs;
-          apply(s);
-          if (lastTs !== before) lastChange = new Date().getTime();
-        }
+        if (d && d.bg) { applyBg(String(d.bg)); dbg.bg = "OK, value: " + d.bg; }
+        else dbg.bg = "OK, none sent yet";
+        if (s && !tooOld) apply(s);
       }
       dbg.shown = lastTs ? "yes" : "nothing yet";
       showDbg();
     };
 
-    var next = function () {
-      // quick while the service is active, slower when nothing has changed for a while
-      setTimeout(poll, new Date().getTime() - lastChange < 30000 ? 300 : 1000);
+    // Checks are started on a fixed clock and do NOT wait for the previous answer (at most 2 at the same time),
+    // so a slow answer never delays the next check. Older answers arriving late are ignored by the time stamp.
+    var inflight = 0, siteBusy = false, lastSite = 0;
+    var siteFallback = function (firstStatus) {
+      var now = new Date().getTime();
+      if (siteBusy || now - lastSite < 1000) return;      // the site route is only a back-up: at most once a second
+      siteBusy = true; lastSite = now;
+      getUrl(siteUrl(), function (status2, d2, date2, body2) {
+        siteBusy = false;
+        var out = d2 || {};
+        if (status2 >= 200 && status2 <= 299) {
+          getUrl("/api/bg?room=" + encodeURIComponent(room) + "&_=" + new Date().getTime(), function (s3, d3) {
+            if (s3 >= 200 && s3 <= 299 && d3 && d3.bg) applyBg(String(d3.bg));
+          });
+        }
+        handle(status2, out, date2, body2, "(site; direct gave " + (firstStatus || "no answer") + ")");
+      });
     };
-
     var poll = function () {
+      if (inflight >= 2) return;
+      inflight++;
       getUrl(directUrl(), function (status, d, dateHeader, bodyText) {
-        if (status >= 200 && status <= 299) {
-          handle(status, fromDirect(d), dateHeader, bodyText, "(direct)");
-          next();
-        } else {
-          var firstStatus = status;
-          getUrl(siteUrl(), function (status2, d2, date2, body2) {
-            handle(status2, d2, date2, body2, "(site; direct gave " + (firstStatus || "no answer") + ")");
-            next();
-          });
-        }
+        inflight--;
+        if (status >= 200 && status <= 299) handle(status, fromDirect(d), dateHeader, bodyText, "(direct)");
+        else siteFallback(status);
       });
     };
-
-    // The background has its own channel: checked once a second, straight from Upstash, then from /api/bg if that fails.
-    var bgPoll = function () {
-      getUrl(DIRECT_URL + "/get/" + encodeURIComponent("vs:bg:" + room) + "?_token=" + encodeURIComponent(DIRECT_TOKEN), function (status, d) {
-        if (status >= 200 && status <= 299) {
-          var v = d && d.result;
-          dbg.bg = "direct OK, value: " + (v || "none sent yet");
-          if (v) applyBg(String(v));
-          showDbg();
-          setTimeout(bgPoll, 1000);
-        } else {
-          var firstStatus = status;
-          getUrl("/api/bg?room=" + encodeURIComponent(room) + "&_=" + new Date().getTime(), function (s2, d2) {
-            var v2 = d2 && d2.bg;
-            dbg.bg = (s2 >= 200 && s2 <= 299 ? "site OK, value: " + (v2 || "none sent yet") : "problem " + (s2 || "no answer") + " (direct gave " + (firstStatus || "no answer") + ")");
-            if (s2 >= 200 && s2 <= 299 && v2) applyBg(String(v2));
-            showDbg();
-            setTimeout(bgPoll, 2000);
-          });
-        }
-      });
+    var loop = function () {
+      poll();
+      setTimeout(loop, new Date().getTime() - activeAt < ACTIVE_FOR ? FAST_MS : IDLE_MS);
     };
 
     setStatus("Connecting to the operator…", false);
-    poll();
-    bgPoll();
+    loop();
   } else if (!preview) {
     setStatus("Display ready. Same-browser mode: for another computer, use the link with ?room= from the operator page.", false);
   }
