@@ -73,7 +73,8 @@
      BIGGER AND BOLDER: to change the size, change 7.5vh below (8.5vh = even bigger, 6.5vh = a bit smaller).
      font-weight 700 is the boldest the Lora font loads. */
   #ref { display:flex; align-items:baseline; justify-content:center; flex-wrap:wrap; margin:0 0 .5em; color:#c9d7ff;
-         font-size:7.5vh; font-weight:700; letter-spacing:.01em; text-align:center; text-shadow:0 3px 14px rgba(0,0,0,.95), 0 0 5px rgba(0,0,0,.9); }
+         font-size:7.5vh; font-weight:700; letter-spacing:.01em; text-align:center; text-shadow:0 3px 14px rgba(0,0,0,.95), 0 0 5px rgba(0,0,0,.9);
+         -webkit-text-stroke:.03em currentColor; }   /* extra boldness: .03em = a little bolder, .05em = much bolder, 0 = off */
   #ref::before, #ref::after { content:""; align-self:center; width:80px; height:5px; margin:0 14px; border-radius:3px; background:#c9d7ff; flex:none; }
   /* Translation label, shown like (TPT): bold, right beside the reference, so it can be read on the TV */
   #tr { margin-left:.35em; color:#e3eaff; font-weight:800; font-size:.9em; letter-spacing:.02em;
