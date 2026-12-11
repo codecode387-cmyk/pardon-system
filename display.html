@@ -69,12 +69,14 @@
   .stage { display:block; width:88vw; max-width:1500px; margin:0 auto; text-align:center; opacity:0; transition:opacity .05s ease; }
   .stage.show { opacity:1; }
 
-  /* The reference and the translation sit together on one line: Psalm 1:2 (TPT) */
-  #ref { display:flex; align-items:baseline; justify-content:center; flex-wrap:wrap; margin:0 0 .55em; color:#a9c0ff;
-         font-size:5.4vh; font-weight:600; letter-spacing:.005em; text-align:center; text-shadow:0 2px 10px rgba(0,0,0,.75); }
-  #ref::before, #ref::after { content:""; align-self:center; width:56px; height:3px; margin:0 9px; border-radius:2px; background:#a9c0ff; flex:none; }
+  /* The reference and the translation sit together on one line: Psalm 1:2 (TPT)
+     BIGGER AND BOLDER: to change the size, change 7.5vh below (8.5vh = even bigger, 6.5vh = a bit smaller).
+     font-weight 700 is the boldest the Lora font loads. */
+  #ref { display:flex; align-items:baseline; justify-content:center; flex-wrap:wrap; margin:0 0 .5em; color:#c9d7ff;
+         font-size:7.5vh; font-weight:700; letter-spacing:.01em; text-align:center; text-shadow:0 3px 14px rgba(0,0,0,.95), 0 0 5px rgba(0,0,0,.9); }
+  #ref::before, #ref::after { content:""; align-self:center; width:80px; height:5px; margin:0 14px; border-radius:3px; background:#c9d7ff; flex:none; }
   /* Translation label, shown like (TPT): bold, right beside the reference, so it can be read on the TV */
-  #tr { margin-left:.35em; color:#c9d7ff; font-weight:800; font-size:.8em; letter-spacing:.02em;
+  #tr { margin-left:.35em; color:#e3eaff; font-weight:800; font-size:.9em; letter-spacing:.02em;
         font-family:Inter, system-ui, "Segoe UI", Arial, sans-serif; }
 
   /* GREEN BACKGROUND: the reference (Genesis 1:2 (KJV)) turns yellow, with its two little lines.
@@ -101,7 +103,7 @@
     border-top:5px solid #a9c0ff;
     background:rgba(8,13,32,.92);
   }
-  body[data-layout="lower"] #ref { font-size:3.6vh; margin-bottom:.3em; }
+  body[data-layout="lower"] #ref { font-size:5vh; margin-bottom:.3em; }
   body[data-layout="lower"] #ref::before, body[data-layout="lower"] #ref::after { display:none; }
   body[data-layout="lower"] .meta { margin-top:.7em; }
 
@@ -136,9 +138,9 @@
   //   display.html?room=CODE            works in ANY browser or program (EasyWorship browser, OBS, another computer) through the relay
   //   &bg=black   flat black background (until the operator page picks one)      &alpha=1   see-through lower third (OBS Browser Source only)
   //   &debug=1    shows a small check panel (it also shows the build number, so you can tell which version of this page is loaded)
-  //   &v=7        any extra number like this forces a browser that keeps old copies to load the page fresh
+  //   &v=8        any extra number like this forces a browser that keeps old copies to load the page fresh
 
-  var BUILD = "display v7 (fast)";
+  var BUILD = "display v8 (fast, bigger reference)";
 
   // ---- Direct read from Upstash (skips Vercel's security check). READ-ONLY token only: it cannot change or delete anything. ----
   // If you ever reset the Upstash password, paste the new URL and the new READ-ONLY token here.
@@ -225,7 +227,7 @@
   function fit() {
     var t = $("text");
     var lower = document.body.getAttribute("data-layout") === "lower";
-    var maxH = window.innerHeight * (lower ? 0.22 : 0.56);
+    var maxH = window.innerHeight * (lower ? 0.2 : 0.52);   // leaves room for the bigger reference line
     var lo = 12, hi = Math.round(window.innerHeight * (lower ? 0.05 : 0.115)), best = lo;
     while (lo <= hi) {
       var mid = (lo + hi) >> 1;
